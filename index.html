@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ラテン語語根 語彙 フラッシュカード ドリル</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  .gradient-bg { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+  .card { background: white; border-radius: 1rem; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .flashcard { perspective: 1000px; cursor: pointer; }
+  .flashcard-inner { transition: transform 0.6s; transform-style: preserve-3d; position: relative; height: 260px; }
+  .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
+  .flashcard-front, .flashcard-back {
+    position: absolute; width: 100%; height: 100%;
+    backface-visibility: hidden; border-radius: 1rem;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem;
+  }
+  .flashcard-front { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+  .flashcard-back { background: linear-gradient(135deg, #f093fb, #f5576c); color: white; transform: rotateY(180deg); }
+  .progress-bar { transition: width 0.3s ease; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div class="gradient-bg text-white py-8 px-4 mb-8">
+  <div class="max-w-2xl mx-auto">
+    <h1 class="text-3xl font-bold mb-2">🏛️ ラテン語語根 フラッシュカード</h1>
+    <p class="text-pink-200">SM-2アルゴリズムでスペースド反復学習</p>
+  </div>
+</div>
+
+<div class="max-w-2xl mx-auto px-4 pb-12">
+
+  <!-- 進捗 -->
+  <div class="card p-5 mb-6">
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-sm font-medium text-gray-700">学習進捗</span>
+      <span class="text-sm text-gray-500" id="progressLabel">0 / 50 語根</span>
+    </div>
+    <div class="w-full bg-gray-200 rounded-full h-3 mb-3">
+      <div id="progressBar" class="progress-bar h-3 rounded-full bg-pink-500" style="width:0%"></div>
+    </div>
+    <div class="grid grid-cols-3 gap-3 text-center">
+      <div class="bg-green-50 rounded-lg p-2">
+        <div class="text-xl font-bold text-green-600" id="knownCount">0</div>
+        <div class="text-xs text-gray-600">習得済み</div>
+      </div>
+      <div class="bg-yellow-50 rounded-lg p-2">
+        <div class="text-xl font-bold text-yellow-600" id="learningCount">0</div>
+        <div class="text-xs text-gray-600">学習中</div>
+      </div>
+      <div class="bg-blue-50 rounded-lg p-2">
+        <div class="text-xl font-bold text-blue-600" id="streakCount">0</div>
+        <div class="text-xs text-gray-600">連続正解</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- フラッシュカード -->
+  <div class="mb-6" id="cardContainer">
+    <div class="flashcard" id="flashcard" onclick="flipCard()" tabindex="0" role="button" aria-label="カードを裏返す">
+      <div class="flashcard-inner">
+        <div class="flashcard-front">
+          <div class="text-xs uppercase tracking-widest mb-2 opacity-70">語根</div>
+          <div class="text-5xl font-bold mb-3" id="rootDisplay">-</div>
+          <div class="text-lg opacity-80" id="rootHint"></div>
+          <div class="mt-4 text-sm opacity-60">クリックして裏を見る</div>
+        </div>
+        <div class="flashcard-back">
+          <div class="text-xs uppercase tracking-widest mb-2 opacity-70">意味 & 派生語</div>
+          <div class="text-2xl font-bold mb-2" id="meaningDisplay">-</div>
+          <div class="text-sm opacity-90 mb-3" id="originDisplay"></div>
+          <div class="text-left space-y-1 w-full" id="derivativesDisplay"></div>
+        </div>
+      </div>
+    </div>
+    <div class="mt-4 flex gap-3" id="answerButtons" style="display:none!important">
+      <button onclick="answer(1)" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-3 rounded-xl transition" aria-label="難しかった">😓 難しかった</button>
+      <button onclick="answer(3)" class="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-3 rounded-xl transition" aria-label="まあまあ">😐 まあまあ</button>
+      <button onclick="answer(5)" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-xl transition" aria-label="わかった">😄 わかった！</button>
+    </div>
+  </div>
+
+  <!-- 次のカード予定 -->
+  <div class="card p-5">
+    <h2 class="text-lg font-bold text-gray-800 mb-3">📅 次回予定</h2>
+    <div id="upcomingList" class="space-y-2 text-sm text-gray-600">
+      <p class="text-gray-400">カードを学習すると次回予定が表示されます</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const ROOTS = [
+  { root: '-aud-', meaning: '聞く', origin: 'ラテン語 audire', derivatives: ['audio（音声）', 'auditorium（講堂）', 'audition（オーディション）', 'inaudible（聞こえない）', 'audience（聴衆）'] },
+  { root: '-vis-/-vid-', meaning: '見る', origin: 'ラテン語 videre', derivatives: ['vision（ビジョン）', 'video（ビデオ）', 'visible（見える）', 'invisible（見えない）', 'provide（提供する）'] },
+  { root: '-port-', meaning: '運ぶ', origin: 'ラテン語 portare', derivatives: ['transport（輸送）', 'export（輸出）', 'import（輸入）', 'portable（携帯用）', 'report（報告）'] },
+  { root: '-script-/-scrib-', meaning: '書く', origin: 'ラテン語 scribere', derivatives: ['script（脚本）', 'describe（描写）', 'subscribe（購読）', 'inscription（碑文）', 'manuscript（原稿）'] },
+  { root: '-duc-/-duct-', meaning: '導く・引く', origin: 'ラテン語 ducere', derivatives: ['conduct（行為）', 'produce（生産する）', 'educate（教育する）', 'reduce（減らす）', 'introduce（紹介する）'] },
+  { root: '-rupt-', meaning: '壊す・破る', origin: 'ラテン語 rumpere', derivatives: ['disrupt（混乱させる）', 'interrupt（中断する）', 'corrupt（腐敗した）', 'erupt（噴出する）', 'bankrupt（破産した）'] },
+  { root: '-struct-', meaning: '建てる', origin: 'ラテン語 struere', derivatives: ['construct（建設する）', 'instruct（教える）', 'destroy（破壊する）', 'structure（構造）', 'obstruct（妨害する）'] },
+  { root: '-graph-/-gram-', meaning: '書く・記録', origin: 'ギリシャ語 graphein', derivatives: ['photograph（写真）', 'biography（伝記）', 'telegram（電報）', 'paragraph（段落）', 'graphic（視覚的な）'] },
+  { root: '-bio-', meaning: '生命', origin: 'ギリシャ語 bios', derivatives: ['biology（生物学）', 'biography（伝記）', 'biosphere（生物圏）', 'antibiotic（抗生物質）', 'symbiosis（共生）'] },
+  { root: '-geo-', meaning: '地球・土地', origin: 'ギリシャ語 ge', derivatives: ['geography（地理）', 'geology（地質学）', 'geometry（幾何学）', 'geopolitics（地政学）', 'geothermal（地熱の）'] },
+  { root: '-log-/-logue-', meaning: '言葉・学問', origin: 'ギリシャ語 logos', derivatives: ['logic（論理）', 'dialogue（対話）', 'monologue（独白）', 'catalogue（目録）', 'psychology（心理学）'] },
+  { root: '-mit-/-miss-', meaning: '送る', origin: 'ラテン語 mittere', derivatives: ['transmit（送信する）', 'admit（認める）', 'submit（提出する）', 'mission（使命）', 'emit（放出する）'] },
+  { root: '-dict-', meaning: '言う', origin: 'ラテン語 dicere', derivatives: ['dictate（口述する）', 'predict（予測する）', 'contradict（矛盾する）', 'verdict（評決）', 'diction（言葉遣い）'] },
+  { root: '-fac-/-fact-/-fect-', meaning: '作る・する', origin: 'ラテン語 facere', derivatives: ['factory（工場）', 'effect（効果）', 'defect（欠陥）', 'affect（影響する）', 'manufacture（製造する）'] },
+  { root: '-fer-', meaning: '運ぶ・産む', origin: 'ラテン語 ferre', derivatives: ['transfer（移動する）', 'differ（異なる）', 'refer（参照する）', 'prefer（好む）', 'confer（協議する）'] },
+  { root: '-vert-/-vers-', meaning: '向ける・回す', origin: 'ラテン語 vertere', derivatives: ['convert（変換する）', 'reverse（逆にする）', 'divert（そらす）', 'universe（宇宙）', 'versatile（多才な）'] },
+  { root: '-spec-/-spect-', meaning: '見る', origin: 'ラテン語 specere', derivatives: ['inspect（検査する）', 'respect（尊重する）', 'suspect（疑う）', 'spectacle（光景）', 'perspective（視点）'] },
+  { root: '-ped-/-pod-', meaning: '足', origin: 'ラテン語 pes/pedis', derivatives: ['pedal（ペダル）', 'pedestrian（歩行者）', 'tripod（三脚）', 'expedition（遠征）', 'impede（妨げる）'] },
+  { root: '-man-/-manu-', meaning: '手', origin: 'ラテン語 manus', derivatives: ['manual（手動の）', 'manage（管理する）', 'manuscript（原稿）', 'manufacture（製造）', 'manipulate（操作する）'] },
+  { root: '-cap-/-cept-', meaning: '取る・受ける', origin: 'ラテン語 capere', derivatives: ['capture（捕らえる）', 'accept（受け入れる）', 'concept（概念）', 'except（除く）', 'perceive（知覚する）'] },
+  { root: '-chron-', meaning: '時間', origin: 'ギリシャ語 chronos', derivatives: ['chronology（年代学）', 'synchronize（同期する）', 'anachronism（時代錯誤）', 'chronic（慢性の）', 'chronicle（年代記）'] },
+  { root: '-dem-', meaning: '人々', origin: 'ギリシャ語 demos', derivatives: ['democracy（民主主義）', 'epidemic（流行病）', 'endemic（風土病）', 'pandemic（世界的流行）', 'demographic（人口統計の）'] },
+  { root: '-photo-', meaning: '光', origin: 'ギリシャ語 phos', derivatives: ['photograph（写真）', 'photon（光子）', 'photosynthesis（光合成）', 'photovoltaic（太陽光の）', 'telephoto（望遠の）'] },
+  { root: '-phon-', meaning: '音・声', origin: 'ギリシャ語 phone', derivatives: ['telephone（電話）', 'microphone（マイク）', 'symphony（交響曲）', 'phonics（音声学）', 'euphony（音の美しさ）'] },
+  { root: '-terr-', meaning: '土地・地面', origin: 'ラテン語 terra', derivatives: ['territory（領土）', 'terrain（地形）', 'terrestrial（地上の）', 'terrarium（テラリウム）', 'Mediterranean（地中海）'] },
+  { root: '-aqua-', meaning: '水', origin: 'ラテン語 aqua', derivatives: ['aquarium（水族館）', 'aquatic（水中の）', 'aqueduct（水道橋）', 'aquifer（帯水層）', 'aquamarine（アクアマリン）'] },
+  { root: '-temp-', meaning: '時間', origin: 'ラテン語 tempus', derivatives: ['temporary（一時的な）', 'contemporary（現代の）', 'tempo（テンポ）', 'temporal（時間の）', 'extemporaneous（即興の）'] },
+  { root: '-mort-', meaning: '死', origin: 'ラテン語 mors', derivatives: ['mortal（死すべき）', 'immortal（不死の）', 'murder（殺人）', 'mortgage（抵当）', 'mortuary（霊安室）'] },
+  { root: '-vit-/-viv-', meaning: '生きる・命', origin: 'ラテン語 vita/vivere', derivatives: ['vital（重要な）', 'vitamin（ビタミン）', 'vivid（鮮明な）', 'survive（生き延びる）', 'revive（復活する）'] },
+  { root: '-mov-/-mot-', meaning: '動く', origin: 'ラテン語 movere', derivatives: ['motion（動き）', 'motor（モーター）', 'emotion（感情）', 'promote（促進する）', 'remote（遠い）'] },
+  { root: '-sol-', meaning: '太陽', origin: 'ラテン語 sol', derivatives: ['solar（太陽の）', 'solstice（至点）', 'parasol（日傘）', 'solarium（日光浴室）', 'insolation（日射）'] },
+  { root: '-lun-', meaning: '月', origin: 'ラテン語 luna', derivatives: ['lunar（月の）', 'lunatic（狂気の）', 'lune（三日月形）', 'lunacy（狂気）', 'lunette（小窓）'] },
+  { root: '-therm-', meaning: '熱', origin: 'ギリシャ語 therme', derivatives: ['thermometer（温度計）', 'thermal（熱の）', 'thermostat（サーモスタット）', 'hypothermia（低体温症）', 'exotherm（発熱）'] },
+  { root: '-psy-', meaning: '心・魂', origin: 'ギリシャ語 psyche', derivatives: ['psychology（心理学）', 'psychic（精神的な）', 'psychiatry（精神医学）', 'psychosis（精神病）', 'psychoanalysis（精神分析）'] },
+  { root: '-soph-', meaning: '知恵', origin: 'ギリシャ語 sophos', derivatives: ['philosophy（哲学）', 'sophisticated（洗練された）', 'sophomore（2年生）', 'sophist（詭弁家）', 'theosophy（神智学）'] },
+  { root: '-path-', meaning: '感じる・苦しむ', origin: 'ギリシャ語 pathos', derivatives: ['empathy（共感）', 'sympathy（同情）', 'pathetic（哀れな）', 'apathy（無関心）', 'telepathy（テレパシー）'] },
+  { root: '-morph-', meaning: '形', origin: 'ギリシャ語 morphe', derivatives: ['morphology（形態学）', 'metamorphosis（変態）', 'amorphous（無定形の）', 'anthropomorphic（擬人化の）', 'polymorph（多形体）'] },
+  { root: '-nom-/-nym-', meaning: '名前・法則', origin: 'ギリシャ語 nomos/onoma', derivatives: ['synonym（同義語）', 'antonym（反義語）', 'astronomy（天文学）', 'economy（経済）', 'anonymous（匿名の）'] },
+  { root: '-crat-/-cracy-', meaning: '支配・権力', origin: 'ギリシャ語 kratos', derivatives: ['democracy（民主主義）', 'autocrat（独裁者）', 'bureaucracy（官僚制）', 'aristocracy（貴族制）', 'plutocracy（金権政治）'] },
+  { root: '-arch-', meaning: '支配・古い', origin: 'ギリシャ語 arche', derivatives: ['monarchy（君主制）', 'anarchy（無政府状態）', 'hierarchy（階層）', 'architect（建築家）', 'archive（アーカイブ）'] },
+  { root: '-poly-', meaning: '多い', origin: 'ギリシャ語 polys', derivatives: ['polygon（多角形）', 'polyglot（多言語話者）', 'polynomial（多項式）', 'polyester（ポリエステル）', 'polygamy（複婚）'] },
+  { root: '-mono-', meaning: '一つ', origin: 'ギリシャ語 monos', derivatives: ['monologue（独白）', 'monopoly（独占）', 'monotone（単調）', 'monochrome（単色）', 'monarch（君主）'] },
+  { root: '-tele-', meaning: '遠い', origin: 'ギリシャ語 tele', derivatives: ['telescope（望遠鏡）', 'television（テレビ）', 'telephone（電話）', 'telepathy（テレパシー）', 'telecommunication（遠距離通信）'] },
+  { root: '-micro-', meaning: '小さい', origin: 'ギリシャ語 mikros', derivatives: ['microscope（顕微鏡）', 'microphone（マイク）', 'microwave（電子レンジ）', 'microbe（微生物）', 'microchip（マイクロチップ）'] },
+  { root: '-macro-', meaning: '大きい', origin: 'ギリシャ語 makros', derivatives: ['macroeconomics（マクロ経済学）', 'macroscopic（巨視的）', 'macrocosm（大宇宙）', 'macrobiotic（長寿食の）'] },
+  { root: '-hyper-', meaning: '超える・過度', origin: 'ギリシャ語 hyper', derivatives: ['hyperactive（多動性の）', 'hyperbole（誇張）', 'hypertension（高血圧）', 'hyperlink（ハイパーリンク）', 'hypermarket（大型店）'] },
+  { root: '-hypo-', meaning: '下・不足', origin: 'ギリシャ語 hypo', derivatives: ['hypothesis（仮説）', 'hypocrite（偽善者）', 'hypoglycemia（低血糖）', 'hypothermia（低体温症）', 'hypodermic（皮下の）'] },
+  { root: '-anti-', meaning: '反対', origin: 'ギリシャ語 anti', derivatives: ['antibiotic（抗生物質）', 'antidote（解毒剤）', 'antisocial（反社会的）', 'antithesis（対極）', 'anticipate（予期する）'] },
+  { root: '-syn-/-sym-', meaning: '共に', origin: 'ギリシャ語 syn', derivatives: ['synonym（同義語）', 'symphony（交響曲）', 'synthesis（合成）', 'synchronize（同期する）', 'sympathy（同情）'] },
+  { root: '-neo-', meaning: '新しい', origin: 'ギリシャ語 neos', derivatives: ['neologism（新語）', 'neoclassical（新古典主義）', 'neonatal（新生児の）', 'neolithic（新石器時代の）', 'neon（ネオン）'] },
+];
+
+let progress = JSON.parse(localStorage.getItem('latinProgress') || '{}');
+let streak = parseInt(localStorage.getItem('latinStreak') || '0');
+let currentIndex = 0;
+let isFlipped = false;
+let queue = [];
+
+function initQueue() {
+  const now = Date.now();
+  queue = ROOTS.map((r, i) => {
+    const p = progress[i] || { interval: 1, ef: 2.5, due: 0, reps: 0 };
+    return { index: i, ...p };
+  }).filter(c => c.due <= now).sort((a, b) => a.due - b.due);
+  if (queue.length === 0) {
+    queue = ROOTS.map((_, i) => ({ index: i, ...(progress[i] || { interval: 1, ef: 2.5, due: 0, reps: 0 }) }));
+  }
+}
+
+function sm2(card, quality) {
+  let { interval, ef, reps } = card;
+  if (quality < 3) {
+    reps = 0; interval = 1;
+  } else {
+    if (reps === 0) interval = 1;
+    else if (reps === 1) interval = 6;
+    else interval = Math.round(interval * ef);
+    reps += 1;
+  }
+  ef = Math.max(1.3, ef + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+  const due = Date.now() + interval * 86400000;
+  return { interval, ef, reps, due };
+}
+
+function showCard() {
+  if (queue.length === 0) { initQueue(); }
+  const card = queue[0];
+  const root = ROOTS[card.index];
+  document.getElementById('rootDisplay').textContent = root.root;
+  document.getElementById('rootHint').textContent = root.origin;
+  document.getElementById('meaningDisplay').textContent = root.meaning;
+  document.getElementById('originDisplay').textContent = root.origin;
+  document.getElementById('derivativesDisplay').innerHTML = root.derivatives.map(d => `<div class="text-sm">• ${d}</div>`).join('');
+  document.getElementById('flashcard').classList.remove('flipped');
+  document.getElementById('answerButtons').style.display = 'none';
+  isFlipped = false;
+  updateStats();
+}
+
+function flipCard() {
+  if (!isFlipped) {
+    document.getElementById('flashcard').classList.add('flipped');
+    isFlipped = true;
+    setTimeout(() => { document.getElementById('answerButtons').style.removeProperty('display'); }, 300);
+  }
+}
+
+function answer(quality) {
+  const card = queue[0];
+  const updated = sm2({ interval: card.interval || 1, ef: card.ef || 2.5, reps: card.reps || 0 }, quality);
+  progress[card.index] = updated;
+  localStorage.setItem('latinProgress', JSON.stringify(progress));
+  if (quality >= 3) { streak++; } else { streak = 0; }
+  localStorage.setItem('latinStreak', streak);
+  queue.shift();
+  if (queue.length === 0) initQueue();
+  showCard();
+}
+
+function updateStats() {
+  const known = Object.values(progress).filter(p => p.reps >= 3).length;
+  const learning = Object.values(progress).filter(p => p.reps > 0 && p.reps < 3).length;
+  document.getElementById('knownCount').textContent = known;
+  document.getElementById('learningCount').textContent = learning;
+  document.getElementById('streakCount').textContent = streak;
+  document.getElementById('progressBar').style.width = Math.round(known / ROOTS.length * 100) + '%';
+  document.getElementById('progressLabel').textContent = `${known} / ${ROOTS.length} 語根`;
+
+  const now = Date.now();
+  const upcoming = Object.entries(progress)
+    .filter(([_, p]) => p.due > now)
+    .sort((a, b) => a[1].due - b[1].due)
+    .slice(0, 5);
+
+  const upcomingEl = document.getElementById('upcomingList');
+  if (upcoming.length) {
+    upcomingEl.innerHTML = upcoming.map(([idx, p]) => {
+      const root = ROOTS[parseInt(idx)];
+      const days = Math.round((p.due - now) / 86400000);
+      return `<div class="flex justify-between"><span>${root.root}</span><span class="text-purple-600">${days === 0 ? '今日' : days + '日後'}</span></div>`;
+    }).join('');
+  }
+}
+
+document.getElementById('flashcard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') flipCard(); });
+initQueue();
+showCard();
+</script>
+</body>
+</html>
